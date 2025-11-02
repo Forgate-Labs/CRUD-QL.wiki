@@ -7,9 +7,9 @@ Bem-vindo à wiki do CRUD-QL. Aqui você encontra como configurar o serviço, en
 - Formato de requisições e respostas: [Payloads (Request/Response)](Payloads.md)
 
 ## Operações CRUD
-- [Create](Create.md)
-- [Read](Read.md)
-- [Update](Update.md)
-- [Delete](Delete.md)
+- [Create](Create)
+- [Read](Read)
+- [Update](Update)
+- [Delete](Delete)
 
 Se precisar de algo que não esteja coberto, abra uma issue no repositório principal.
