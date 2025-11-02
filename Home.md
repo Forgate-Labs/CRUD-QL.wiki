@@ -3,7 +3,7 @@
 Welcome to the CRUD-QL wiki. Here you’ll find how to set up the service, understand request/response payloads, and use each CRUD operation via the single `/crud` endpoint.
 
 ## Start Here
-- Project setup: [Configuration in Builder.Services](Configuracao-Builder-Services)
+- Project setup: [Configuration in Builder.Services](Configuration-Builder-Services)
 - Request and response format: [Payloads (Request/Response)](Payloads)
 
 ## CRUD Operations
