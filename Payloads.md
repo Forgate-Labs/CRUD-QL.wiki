@@ -1,18 +1,18 @@
-# Payloads — Requests e Responses
+# Payloads — Requests and Responses
 
-Este guia resume o formato dos payloads de entrada (request) e saída (response) aceitos/retornados pela rota única `/crud`.
+This guide summarizes the input (request) and output (response) formats handled by the single `/crud` route.
 
-Para exemplos detalhados e erros específicos, consulte também:
-- [Create](Create.md)
-- [Read](Read.md)
-- [Update](Update.md)
-- [Delete](Delete.md)
+For detailed examples and specific error cases, also see:
+- [Create](Create)
+- [Read](Read)
+- [Update](Update)
+- [Delete](Delete)
 
-## Convenções gerais
-- Campo `entity` identifica o tipo (ex.: `"Product"`).
-- Nomes de campos usam `camelCase` por convenção, mas o serviço aceita também o nome exato da propriedade pública.
-- Erros retornam um objeto com `message` e, quando aplicável, um mapa `errors` com detalhes de validação.
-- Autorização baseada em papéis/atributos pode restringir operações e projeções de campos (máscara de valores).
+## General conventions
+- The `entity` field identifies the type (e.g., `"Product"`).
+- Field names use `camelCase` by convention, but the service also accepts the exact public property name.
+- Errors return an object with `message` and, when applicable, an `errors` map with validation details.
+- Role/attribute-based authorization can restrict operations and field projections (masked values).
 
 ## Create — POST /crud
 Request:
@@ -29,15 +29,15 @@ Response (201 Created):
   "data": { "id": 42, "name": "Mouse Pro", "description": "Wireless", "price": 129.9, "currency": "USD" }
 }
 ```
-Notas:
-- `returning` é opcional; sem ele, retorna todos os campos (sujeito a políticas de projeção/mascaração).
+Notes:
+- `returning` is optional; without it, all fields are returned (subject to projection/masking policies).
 
 ## Read — GET /crud
 Request via query string:
 ```
 GET /crud?entity=Product&select=id&select=name&select=price
 ```
-Request via corpo JSON (com filtro e includes):
+Request via JSON body (with filter and includes):
 ```json
 {
   "entity": "Product",
@@ -51,9 +51,9 @@ Response (200 OK):
   "data": [ { "id": 1, "name": "Keyboard" }, { "id": 2, "name": "Mouse Pro" } ]
 }
 ```
-Notas:
-- `select` é opcional; sem ele, retorna todos os campos.
-- Includes exigem configuração prévia via `AllowInclude` e podem depender de papéis.
+Notes:
+- `select` is optional; without it, all fields are returned.
+- Includes require prior configuration via `AllowInclude` and may depend on roles.
 
 ## Update — PUT /crud
 Request:
@@ -68,26 +68,26 @@ Response (200 OK):
 ```json
 { "affectedRows": 1 }
 ```
-Notas:
-- Quando nenhuma entidade corresponde: `404 Not Found` com `{ "message": "No entities matched the provided condition" }`.
+Notes:
+- When no entities match: `404 Not Found` with `{ "message": "No entities matched the provided condition" }`.
 
 ## Delete — DELETE /crud
-Request por query string:
+Request via query string:
 ```
 DELETE /crud?entity=Product&id=42
 ```
-Ou via corpo JSON:
+Or via JSON body:
 ```json
 { "entity": "Product", "key": { "id": 42 } }
 ```
 Response:
-- Sucesso: `204 No Content`
-- Não encontrado: `404 Not Found` com `{ "message": "Entity '<id>' was not found" }`
+- Success: `204 No Content`
+- Not found: `404 Not Found` with `{ "message": "Entity '<id>' was not found" }`
 
-## Tratamento de erros e validação
+## Error handling and validation
 - `400 Bad Request`
-  - JSON inválido, campos desconhecidos, erros de conversão de tipos, validação (FluentValidation).
+  - Invalid JSON, unknown fields, type conversion errors, validation (FluentValidation).
 - `401 Unauthorized`
-  - Usuário não autorizado conforme políticas.
+  - User not authorized per policies.
 - `422 Unprocessable Entity`
-  - Includes solicitados e não permitidos para o usuário/caminho.
+  - Requested includes that are not allowed for the user/path.

@@ -1,12 +1,12 @@
 # Update — PUT /crud
 
-Atualiza entidades que satisfazem uma condição através da rota `/crud`.
+Updates entities that match a condition through the `/crud` route.
 
-- Método: `PUT /crud`
-- Corpo: JSON
+- Method: `PUT /crud`
+- Body: JSON
 
-## Payload de request
-Exemplo atualizando `Product` pelo campo `id`:
+## Request payload
+Example updating `Product` by `id`:
 
 ```json
 {
@@ -16,31 +16,31 @@ Exemplo atualizando `Product` pelo campo `id`:
 }
 ```
 
-Observações:
-- `entity` é obrigatório.
-- `condition` é obrigatória e deve ser um objeto; o serviço constrói o predicado a partir dela.
-- `update` é obrigatório; apenas campos graváveis e conhecidos são aplicados.
+Notes:
+- `entity` is required.
+- `condition` is required and must be an object; the service builds the predicate from it.
+- `update` is required; only writable and known fields are applied.
 
 ## Response
-Status esperado em caso de sucesso: `200 OK`.
+Success status: `200 OK`.
 
 ```json
 { "affectedRows": 1 }
 ```
 
-Quando nenhuma entidade atende a condição:
+When no entities match the condition:
 
-```json
+```
 HTTP/1.1 404 Not Found
 { "message": "No entities matched the provided condition" }
 ```
 
-## Erros comuns
+## Common errors
 - `400 Bad Request`
   - `Payload must be a JSON object`
   - `Missing 'condition' object for update operation`
   - `Missing 'update' object for update operation`
   - `Unable to convert value for '<field>'`
-  - `Validation failed` (após aplicar o update, validadores de Update são executados)
+  - `Validation failed` (after applying the update, Update validators run)
 - `401 Unauthorized`
   - `User is not authorized to perform Update on <Entity>`

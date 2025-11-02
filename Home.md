@@ -1,15 +1,15 @@
 # CRUD-QL — Wiki
 
-Bem-vindo à wiki do CRUD-QL. Aqui você encontra como configurar o serviço, entender os payloads e usar cada operação do CRUD na rota única `/crud`.
+Welcome to the CRUD-QL wiki. Here you’ll find how to set up the service, understand request/response payloads, and use each CRUD operation via the single `/crud` endpoint.
 
-## Comece por aqui
-- Configuração no projeto: [Configuração no Builder.Services](Configuracao-Builder-Services.md)
-- Formato de requisições e respostas: [Payloads (Request/Response)](Payloads.md)
+## Start Here
+- Project setup: [Configuration in Builder.Services](Configuracao-Builder-Services)
+- Request and response format: [Payloads (Request/Response)](Payloads)
 
-## Operações CRUD
+## CRUD Operations
 - [Create](Create)
 - [Read](Read)
 - [Update](Update)
 - [Delete](Delete)
 
-Se precisar de algo que não esteja coberto, abra uma issue no repositório principal.
+If you need something not covered here, please open an issue in the main repository.

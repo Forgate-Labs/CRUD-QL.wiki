@@ -1,19 +1,19 @@
 # Delete — DELETE /crud
 
-Remove uma entidade pela rota `/crud`.
+Deletes an entity via the `/crud` route.
 
-- Método: `DELETE /crud`
-- Identificação por query string `id` ou por corpo com `key.id`
+- Method: `DELETE /crud`
+- Identify by query string `id` or by body `key.id`
 
-## Como identificar a entidade
-Você tem duas opções equivalentes:
+## How to identify the entity
+Two equivalent options:
 
 1) Query string:
 ```
 DELETE /crud?entity=Product&id=42
 ```
 
-2) Corpo JSON:
+2) JSON body:
 ```json
 {
   "entity": "Product",
@@ -22,13 +22,13 @@ DELETE /crud?entity=Product&id=42
 ```
 
 ## Response
-- Sucesso: `204 No Content` (sem corpo)
-- Não encontrado: `404 Not Found`
-  - Corpo: `{ "message": "Entity '<id>' was not found" }`
+- Success: `204 No Content` (no body)
+- Not found: `404 Not Found`
+  - Body: `{ "message": "Entity '<id>' was not found" }`
 
-## Erros comuns
+## Common errors
 - `400 Bad Request`
-  - `Payload must be a JSON object` (quando corpo inválido é enviado)
-  - `Missing 'key' object` (quando nem `id` na query, nem `key.id` no corpo são informados)
+  - `Payload must be a JSON object` (when an invalid body is sent)
+  - `Missing 'key' object` (when neither query `id` nor body `key.id` are provided)
 - `401 Unauthorized`
   - `User is not authorized to perform Delete on <Entity>`

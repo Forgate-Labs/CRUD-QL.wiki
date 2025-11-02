@@ -1,47 +1,47 @@
-# Configuração no Builder.Services
+# Configuration in Builder.Services
 
-Este guia mostra como habilitar o CRUD-QL no seu projeto ASP.NET Core com EF Core.
+This guide explains how to enable CRUD-QL in your ASP.NET Core project with EF Core.
 
-## 1) Pacote NuGet
-- Instale o pacote `CrudQL.Service` no seu projeto Web/API.
+## 1) NuGet package
+- Install the `CrudQL.Service` package in your Web/API project.
 
-## 2) Registrar serviços
-No `Program.cs` (ou `Startup`), configure autenticação/autorização, EF Core e o CRUD-QL:
+## 2) Register services
+In `Program.cs` (or `Startup`), configure authentication/authorization, EF Core, and CRUD-QL:
 
 ```csharp
 var builder = WebApplication.CreateBuilder(args);
 
-// (Opcional) Autenticação e autorização
+// (Optional) Authentication and authorization
 builder.Services.AddAuthentication("Bearer").AddJwtBearer();
 builder.Services.AddAuthorization();
 
 // EF Core
 builder.Services.AddDbContext<AppDbContext>(options =>
 {
-    // options.UseSqlServer(...); // ou outro provider
+    // options.UseSqlServer(...); // or any other provider
 });
 
 // CRUD-QL
 builder.Services.AddCrudQl()
     .AddEntity<Product>(cfg =>
     {
-        // Políticas de autorização e projeção (RBAC/ABAC)
+        // Authorization and projection policies (RBAC/ABAC)
         cfg.UsePolicy(new ProductPolicy());
 
-        // Validadores (FluentValidation)
+        // Validators (FluentValidation)
         cfg.UseValidator(new ProductCreateValidator());
         cfg.UseValidator(new ProductUpdateValidator(), CrudAction.Update);
         cfg.UseValidator(new ProductDeleteValidator(), CrudAction.Delete);
 
-        // Validador de filtro para leituras (opcional)
+        // Filter validator for reads (optional)
         // cfg.UseFilterValidator(new ProductReadFilterValidator());
 
-        // Includes permitidos para SELECT aninhado
-        cfg.AllowInclude("category");              // aberto para todos
-        cfg.AllowInclude("category.products");     // chain mais profundo
-        cfg.AllowInclude("category", "catalog-admin"); // restrito a roles
+        // Allowed includes for nested SELECT
+        cfg.AllowInclude("category");                 // open to everyone
+        cfg.AllowInclude("category.products");        // deeper chain
+        cfg.AllowInclude("category", "catalog-admin"); // role-restricted
     })
-    // Descobrir automaticamente entidades do DbContext
+    // Automatically discover entities from DbContext
     .AddEntitiesFromDbContext<AppDbContext>();
 
 var app = builder.Build();
@@ -49,47 +49,47 @@ var app = builder.Build();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// Mapeia a rota única /crud
+// Map the single /crud route
 app.MapCrudQl();
 
 app.Run();
 ```
 
-## 3) Como funciona o registro de entidades
-- `AddEntity<TEntity>()`: registra a entidade explicitamente e permite configurar política, validadores e includes.
-- `AddEntitiesFromDbContext<TContext>()`: varre o `DbContext` e vincula automaticamente `DbSet<TEntity>` à entidade registrada (descoberta automática).
+## 3) How entity registration works
+- `AddEntity<TEntity>()`: explicitly registers an entity and lets you configure policy, validators, and includes.
+- `AddEntitiesFromDbContext<TContext>()`: scans the `DbContext` and automatically binds `DbSet<TEntity>` to registered entities (auto-discovery).
 
-## 4) Políticas de autorização e projeção de campos
-Você pode criar uma política herdando de `CrudPolicy<TEntity>` para definir:
-- Quem pode executar cada ação (`Create`, `Read`, `Update`, `Delete`).
-- Quais campos cada papel pode visualizar no `Read` e `Create` (os demais serão mascarados com um valor de supressão, ex.: `****`).
+## 4) Authorization and field projection policies
+Create a policy by inheriting from `CrudPolicy<TEntity>` to define:
+- Who can execute each action (`Create`, `Read`, `Update`, `Delete`).
+- Which fields each role can see for `Read` and `Create` (others will be masked with a suppression value like `****`).
 
-Exemplo simples de política por papel:
+Simple role-based example:
 
 ```csharp
 public sealed class ProductPolicy : CrudPolicy<Product>
 {
     public ProductPolicy()
     {
-        // Somente Admin ou Support podem ler; Support vê apenas Id e Nome
+        // Only Admin or Support can read; Support sees Id and Name only
         Allow(CrudAction.Read).ForRoles("Support").ForFields(p => p.Id, p => p.Name);
         Allow(CrudAction.Read).ForRoles("Admin");
 
-        // Create liberado para Admin e Support (sem restrição de campos)
+        // Create allowed for Admin and Support (no field restriction)
         Allow(CrudAction.Create).ForRoles("Admin", "Support");
 
-        // Update/Delete apenas Admin
+        // Update/Delete only for Admin
         Allow(CrudAction.Update).ForRoles("Admin");
         Allow(CrudAction.Delete).ForRoles("Admin");
     }
 }
 ```
 
-## 5) Validações (FluentValidation)
-- `UseValidator(IValidator<TEntity>, params CrudAction[])`: valida o payload da entidade no(s) pipeline(s) indicado(s).
-- `UseFilterValidator(IValidator<CrudFilterContext>)`: valida o filtro em operações de leitura.
+## 5) Validations (FluentValidation)
+- `UseValidator(IValidator<TEntity>, params CrudAction[])`: validates the entity payload in the indicated pipeline(s).
+- `UseFilterValidator(IValidator<CrudFilterContext>)`: validates the filter for read operations.
 
-Exemplo de validador de Create:
+Create validator example:
 
 ```csharp
 public class ProductCreateValidator : AbstractValidator<Product>
@@ -102,11 +102,11 @@ public class ProductCreateValidator : AbstractValidator<Product>
 }
 ```
 
-## 6) Includes (joins) no Read
-- Cadastre includes com `AllowInclude("path", rolesOpcional...)` no boot.
-- Use `select` aninhado na requisição para trazer relações.
-- Respostas de erro úteis:
-  - `422 Unprocessable Entity` para includes não permitidos.
-  - `400 Bad Request` para caminhos inválidos.
+## 6) Includes (joins) in Read
+- Register includes with `AllowInclude("path", optionalRoles...)` during boot.
+- Use nested `select` in requests to fetch relationships.
+- Helpful error responses:
+  - `422 Unprocessable Entity` for disallowed includes.
+  - `400 Bad Request` for invalid paths.
 
-Com isso, seu endpoint `/crud` estará pronto para receber `POST`, `GET`, `PUT` e `DELETE` com o dialeto JSON-QL.
+With this, your `/crud` endpoint is ready to handle `POST`, `GET`, `PUT`, and `DELETE` using the JSON-QL shape.

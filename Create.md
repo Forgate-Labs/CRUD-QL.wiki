@@ -1,13 +1,13 @@
 # Create — POST /crud
 
-Executa criação de entidades pela rota única `/crud`.
+Creates entities through the single `/crud` route.
 
-- Método: `POST /crud`
-- Corpo: JSON
-- Conteúdo: `application/json`
+- Method: `POST /crud`
+- Body: JSON
+- Content-Type: `application/json`
 
-## Payload de request
-Exemplo criando `Product` e retornando campos específicos:
+## Request payload
+Example creating a `Product` and returning specific fields:
 
 ```json
 {
@@ -20,15 +20,15 @@ Exemplo criando `Product` e retornando campos específicos:
   },
   "returning": ["id", "name", "description", "price", "currency"]
 }
-``
+```
 
-Observações:
-- `entity` é obrigatório.
-- `input` é obrigatório e deve conter apenas campos conhecidos do tipo.
-- `returning` é opcional; quando omitido, todos os campos públicos são retornados (respeitando políticas de projeção/mascaração se configuradas).
+Notes:
+- `entity` is required.
+- `input` is required and must contain only known fields.
+- `returning` is optional; when omitted, all public fields are returned (subject to projection/masking policies, if configured).
 
 ## Response
-Status esperado em caso de sucesso: `201 Created`.
+Success status: `201 Created`.
 
 ```json
 {
@@ -42,14 +42,14 @@ Status esperado em caso de sucesso: `201 Created`.
 }
 ```
 
-## Erros comuns
+## Common errors
 - `400 Bad Request`
   - `Payload must be a JSON object`
   - `Missing 'input' object for create operation`
-  - `Unknown fields in payload` (lista de `fields` não reconhecidos)
-  - `Validation failed` (integração com FluentValidation)
+  - `Unknown fields in payload` (unrecognized `fields` list)
+  - `Validation failed` (FluentValidation integration)
 - `401 Unauthorized`
-  - `User is not authorized to perform Create on <Entity>` (quando política de autorização restringe o Create)
+  - `User is not authorized to perform Create on <Entity>` (when the authorization policy restricts Create)
 
-## Notas
-- Regras de autorização e projeção de campos podem restringir o que volta no `data` (máscara), conforme políticas definidas para a entidade.
+## Notes
+- Authorization and field projection rules can mask or restrict fields in `data`, according to your entity policy.

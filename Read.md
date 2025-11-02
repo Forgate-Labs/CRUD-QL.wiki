@@ -1,19 +1,19 @@
 # Read — GET /crud
 
-Consulta entidades pela rota única `/crud`.
+Reads entities through the single `/crud` route.
 
-- Método: `GET /crud`
-- Query strings e/ou corpo JSON (opcional)
+- Method: `GET /crud`
+- Query strings and/or JSON body (optional)
 
-## Seleção de campos (select)
-Você pode informar os campos de duas formas:
+## Field selection (select)
+You can provide fields in two ways:
 
-1) Via query string repetida:
+1) Repeated query string:
 ```
 GET /crud?entity=Product&select=id&select=name&select=price
 ```
 
-2) Via corpo JSON (útil para filtros e includes):
+2) JSON body (useful for filters and includes):
 ```json
 {
   "entity": "Product",
@@ -21,10 +21,10 @@ GET /crud?entity=Product&select=id&select=name&select=price
 }
 ```
 
-Quando `select` é omitido, todos os campos públicos são retornados (respeitando políticas de projeção quando existirem).
+When `select` is omitted, all public fields are returned (subject to projection policies if any).
 
-## Filtros (filter)
-Filtros são expressos em JSON e convertidos para expressões LINQ. Exemplos:
+## Filters (filter)
+Filters are expressed in JSON and converted to LINQ expressions. Example:
 
 ```json
 {
@@ -39,8 +39,8 @@ Filtros são expressos em JSON e convertidos para expressões LINQ. Exemplos:
 }
 ```
 
-## Includes (joins) com select aninhado
-Para incluir relacionamentos, use objetos dentro do `select` e habilite cada caminho no bootstrapping com `AllowInclude(...)`:
+## Includes (joins) with nested select
+To include relationships, use objects inside `select` and allow each path during bootstrapping with `AllowInclude(...)`:
 
 ```json
 {
@@ -53,12 +53,12 @@ Para incluir relacionamentos, use objetos dentro do `select` e habilite cada cam
 }
 ```
 
-Erros relacionados a includes:
-- `422 Unprocessable Entity` quando o include solicitado não foi permitido em `AllowInclude` ou o usuário não possui o papel necessário.
-- `400 Bad Request` quando o caminho não é de navegação ou o campo é desconhecido.
+Include-related errors:
+- `422 Unprocessable Entity` when the requested path was not allowed via `AllowInclude` or the user lacks the required role.
+- `400 Bad Request` when the path is not a navigation property or the field is unknown.
 
 ## Response
-Status esperado: `200 OK`.
+Expected status: `200 OK`.
 
 ```json
 {
@@ -69,16 +69,16 @@ Status esperado: `200 OK`.
 }
 ```
 
-## Erros comuns
+## Common errors
 - `400 Bad Request`
-  - `Payload must be a JSON object` (quando corpo inválido é enviado)
+  - `Payload must be a JSON object` (when an invalid body is sent)
   - `Select entries must be strings or objects`
   - `Select include '<path>' must be an array`
-  - `Validation failed` (ex.: validação de filtro via FluentValidation)
+  - `Validation failed` (e.g., filter validation via FluentValidation)
 - `401 Unauthorized`
   - `User is not authorized to perform Read on <Entity>`
 - `422 Unprocessable Entity`
   - `Include '<path>' is not allowed for the current user`
 
-## Dicas
-- Combine `select` via query string para requisições simples com filtros em corpo JSON quando precisar de mais expressividade.
+## Tips
+- Combine query-string `select` for simple reads with JSON-body filters when you need more expressiveness.
