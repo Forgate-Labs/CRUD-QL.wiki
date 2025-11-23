@@ -84,6 +84,9 @@ public sealed class ProductPolicy : CrudPolicy<Product>
 		
 		//Delete with soft delete
 		Allow(CrudAction.Delete).ForRoles("admin").DeleteWithColumn(x=>x.Deleted, x=>x.DeletedAt);
+		
+		//Allow anonymous
+		AllowAnonymous(CrudAction.Delete);
     }
 }
 ```
