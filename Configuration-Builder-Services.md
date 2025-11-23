@@ -81,6 +81,9 @@ public sealed class ProductPolicy : CrudPolicy<Product>
         // Update/Delete only for Admin
         Allow(CrudAction.Update).ForRoles("Admin");
         Allow(CrudAction.Delete).ForRoles("Admin");
+		
+		//Delete with soft delete
+		Allow(CrudAction.Delete).ForRoles("admin").DeleteWithColumn(x=>x.Deleted, x=>x.DeletedAt);
     }
 }
 ```
