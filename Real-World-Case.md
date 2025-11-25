@@ -55,13 +55,15 @@ public sealed class ProductPolicy : CrudPolicy<Product>
     public ProductPolicy()
     {
         // Support may Read only Id + Name; Admin is unrestricted
-        Allow(CrudAction.Read).ForRoles("Support").ForFields(p => p.Id, p => p.Name);
-        Allow(CrudAction.Read).ForRoles("Admin");
+        AllowRead("Support").ForFields(p => p.Id, p => p.Name);
+        AllowRead("Admin").ForAllFields();
 
-        // Create allowed for both; Update/Delete restricted to Admin
-        Allow(CrudAction.Create).ForRoles("Admin", "Support");
-        Allow(CrudAction.Update).ForRoles("Admin");
-        Allow(CrudAction.Delete).ForRoles("Admin");
+        // Create allowed for both with full field access
+        AllowCreate("Admin", "Support").ForAllFields();
+
+        // Update/Delete restricted to Admin
+        AllowUpdate("Admin");
+        AllowDelete("Admin");
     }
 }
 

@@ -64,6 +64,8 @@ Create a policy by inheriting from `CrudPolicy<TEntity>` to define:
 - Who can execute each action (`Create`, `Read`, `Update`, `Delete`).
 - Which fields each role can see for `Read` and `Create` (others will be masked with a suppression value like `****`).
 
+**Important**: All policies must configure all four CRUD actions (Create, Read, Update, Delete). Use `Block*` methods to explicitly deny actions you don't want to support.
+
 Simple role-based example:
 
 ```csharp
@@ -72,21 +74,61 @@ public sealed class ProductPolicy : CrudPolicy<Product>
     public ProductPolicy()
     {
         // Only Admin or Support can read; Support sees Id and Name only
-        Allow(CrudAction.Read).ForRoles("Support").ForFields(p => p.Id, p => p.Name);
-        Allow(CrudAction.Read).ForRoles("Admin");
+        AllowRead("Support").ForFields(p => p.Id, p => p.Name);
+        AllowRead("Admin").ForAllFields();
 
-        // Create allowed for Admin and Support (no field restriction)
-        Allow(CrudAction.Create).ForRoles("Admin", "Support");
+        // Create allowed for Admin and Support with full field access
+        AllowCreate("Admin", "Support").ForAllFields();
 
         // Update/Delete only for Admin
-        Allow(CrudAction.Update).ForRoles("Admin");
-        Allow(CrudAction.Delete).ForRoles("Admin");
-		
-		//Delete with soft delete
-		Allow(CrudAction.Delete).ForRoles("admin").DeleteWithColumn(x=>x.Deleted, x=>x.DeletedAt);
-		
-		//Allow anonymous
-		AllowAnonymous(CrudAction.Delete);
+        AllowUpdate("Admin");
+        AllowDelete("Admin");
+    }
+}
+```
+
+### Advanced examples
+
+**Anonymous access**:
+```csharp
+public sealed class PublicProductPolicy : CrudPolicy<Product>
+{
+    public PublicProductPolicy()
+    {
+        AllowAnonymousRead();  // Anyone can read
+        AllowCreate("Admin");  // Only Admin can create
+        AllowUpdate("Admin");
+        AllowDelete("Admin");
+    }
+}
+```
+
+**Soft delete**:
+```csharp
+public sealed class SoftDeleteProductPolicy : CrudPolicy<Product>
+{
+    public SoftDeleteProductPolicy()
+    {
+        AllowRead("Admin");
+        AllowCreate("Admin");
+        AllowUpdate("Admin");
+
+        // Soft delete: mark 'Deleted' flag and set 'DeletedAt' timestamp (UTC)
+        AllowDelete("Admin").DeleteWithColumn(p => p.Deleted, p => p.DeletedAt, useUtc: true);
+    }
+}
+```
+
+**Blocking actions**:
+```csharp
+public sealed class ReadOnlyProductPolicy : CrudPolicy<Product>
+{
+    public ReadOnlyProductPolicy()
+    {
+        AllowRead("Support", "Admin").ForAllFields();
+        BlockCreate();  // Explicitly deny create
+        BlockUpdate();  // Explicitly deny update
+        BlockDelete();  // Explicitly deny delete
     }
 }
 ```
@@ -114,5 +156,42 @@ public class ProductCreateValidator : AbstractValidator<Product>
 - Helpful error responses:
   - `422 Unprocessable Entity` for disallowed includes.
   - `400 Bad Request` for invalid paths.
+
+## 7) Policy API Reference
+
+### Action configuration methods
+- `AllowRead(params string[] roles)` - Allow read access for specific roles
+- `AllowCreate(params string[] roles)` - Allow create access for specific roles
+- `AllowUpdate(params string[] roles)` - Allow update access for specific roles
+- `AllowDelete(params string[] roles)` - Allow delete access for specific roles
+
+### Anonymous access methods
+- `AllowAnonymousRead()` - Allow anonymous read access
+- `AllowAnonymousCreate()` - Allow anonymous create access
+- `AllowAnonymousUpdate()` - Allow anonymous update access
+- `AllowAnonymousDelete()` - Allow anonymous delete access
+
+### Blocking methods
+- `BlockRead()` - Explicitly deny read access
+- `BlockCreate()` - Explicitly deny create access
+- `BlockUpdate()` - Explicitly deny update access
+- `BlockDelete()` - Explicitly deny delete access
+
+### Field projection methods (chainable after AllowRead/AllowCreate)
+- `.ForFields(params Expression<Func<TEntity, object>>[] fields)` - Restrict response fields to specified properties
+- `.ForAllFields()` - Allow access to all entity fields (no restriction)
+
+### Soft delete configuration (chainable after AllowDelete)
+- `.DeleteWithColumn(Expression<Func<TEntity, bool>> flagSelector)` - Configure soft delete with flag only
+- `.DeleteWithColumn(Expression<Func<TEntity, bool>> flagSelector, Expression<Func<TEntity, DateTime?>> timestampSelector, bool useUtc = true)` - Configure soft delete with flag and timestamp
+
+### Suppression value
+- `UseSupression(string value)` - Set custom mask value for restricted fields (default: `"****"`)
+
+### Important notes
+- All policies **must** configure all four CRUD actions (Create, Read, Update, Delete)
+- Use `Block*` methods to explicitly deny actions you don't want to support
+- Field projections only apply to Read and Create operations
+- Soft delete automatically excludes deleted records from read queries
 
 With this, your `/crud` endpoint is ready to handle `POST`, `GET`, `PUT`, and `DELETE` using the JSON-QL shape.
