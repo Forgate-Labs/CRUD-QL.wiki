@@ -1,6 +1,153 @@
 # Migration Guide
 
-This guide helps you migrate from older versions of CRUD-QL to the latest version with the new policy API.
+This guide helps you migrate from older versions of CRUD-QL to the latest version with new features and improvements.
+
+## Version 0.3.1 New Features
+
+### Summary
+Version 0.3.1 adds powerful query capabilities to GET operations:
+- **Ordering (orderBy)**: Sort results by one or multiple fields
+- **Pagination**: Offset-based pagination with configurable limits
+- **Database Indexes**: Declarative index configuration with automatic EF Core integration
+
+### 1. Ordering Support
+Sort query results by one or more fields:
+
+**Query examples**:
+```
+GET /crud?entity=Product&orderBy=price:asc
+GET /crud?entity=Product&orderBy=price:asc,name:desc
+```
+
+**Configuration**:
+```csharp
+.AddEntity<Product>(cfg =>
+{
+    cfg.ConfigureOrdering(ordering =>
+    {
+        // Restrict to specific fields (optional)
+        ordering.AllowOrderBy(p => p.Price, p => p.Name);
+
+        // Set default ordering (optional)
+        ordering.WithDefault(p => p.CreatedAt, OrderDirection.Descending);
+    });
+})
+```
+
+**Important notes**:
+- By default, all fields can be ordered
+- Use `AllowOrderBy` to restrict ordering to specific fields
+- `WithDefault` sets the default ordering when `orderBy` is not specified
+- Setting a default does NOT restrict which fields can be ordered
+
+See [Read - Ordering](Read#ordering-orderby) for complete documentation.
+
+### 2. Pagination Support
+Paginate large result sets with offset-based pagination:
+
+**Query examples**:
+```
+GET /crud?entity=Product&page=1&pageSize=20
+GET /crud?entity=Product&page=2&pageSize=20&includeCount=true
+```
+
+**Response with pagination**:
+```json
+{
+  "data": [...],
+  "pagination": {
+    "page": 1,
+    "pageSize": 20,
+    "hasNextPage": true,
+    "hasPreviousPage": false,
+    "totalRecords": 42,  // Only when includeCount=true
+    "totalPages": 3      // Only when includeCount=true
+  }
+}
+```
+
+**Configuration**:
+```csharp
+.AddEntity<Product>(cfg =>
+{
+    cfg.ConfigurePagination(defaultPageSize: 50, maxPageSize: 100);
+})
+```
+
+**Default values**:
+- `defaultPageSize`: 50
+- `maxPageSize`: 1000
+
+See [Read - Pagination](Read#pagination) for complete documentation.
+
+### 3. Database Index Configuration
+Configure database indexes declaratively with automatic EF Core integration:
+
+**Simple index**:
+```csharp
+cfg.ConfigureIndexes(indexes =>
+{
+    indexes.HasIndex(p => p.Price);
+});
+```
+
+**Composite index**:
+```csharp
+indexes.HasIndex(idx =>
+{
+    idx.HasField(p => p.Category, IndexSortOrder.Ascending);
+    idx.HasField(p => p.Price, IndexSortOrder.Descending);
+}, indexName: "IX_Product_Category_Price");
+```
+
+**Unique index**:
+```csharp
+indexes.HasIndex(idx =>
+{
+    idx.HasField(p => p.Name);
+    idx.IsUnique();
+});
+```
+
+**Partial index** (with filter):
+```csharp
+indexes.HasIndex(idx =>
+{
+    idx.HasField(p => p.CreatedAt, IndexSortOrder.Descending);
+    idx.HasFilter("[IsDeleted] = 0");
+}, indexName: "IX_Product_Active");
+```
+
+**Automatic application**:
+Indexes are automatically applied to your EF Core model via `IModelCustomizer`. No need to modify `OnModelCreating`!
+
+After configuring indexes:
+1. Generate migration: `dotnet ef migrations add AddProductIndexes`
+2. Update database: `dotnet ef database update`
+
+See [Configuration - Database Index Configuration](Configuration-Builder-Services#10-database-index-configuration-v031) for complete documentation.
+
+### 4. Combining Features
+All new features work together seamlessly:
+
+```
+GET /crud?entity=Product
+    &orderBy=price:asc
+    &page=1
+    &pageSize=20
+    &includeCount=true
+    &select=id,name,price
+    &filter=%7B%22field%22%3A%22price%22%2C%22op%22%3A%22gte%22%2C%22value%22%3A10%7D
+```
+
+This query:
+- Filters products with price >= 10
+- Orders by price ascending
+- Returns page 1 with 20 items
+- Includes total count
+- Selects only id, name, and price fields
+
+---
 
 ## Version 0.1.0 Breaking Changes
 
@@ -87,25 +234,37 @@ AllowUpdate("Admin");
 AllowDelete("Admin");
 ```
 
-### 3. Explicit Field Access with ForAllFields
+### 3. Mandatory Field Configuration for Read and Create
 
-**Change**: When allowing unrestricted field access for Read or Create, you must now explicitly call `.ForAllFields()`.
+**Change**: Read and Create actions **MUST** now call either `.ForFields()` or `.ForAllFields()`. This is mandatory to ensure explicit field access configuration.
 
 **Before** (implicit full access):
 ```csharp
 Allow(CrudAction.Read).ForRoles("Admin");  // Implicitly allowed all fields
+Allow(CrudAction.Create).ForRoles("Admin");  // Implicitly allowed all fields
 ```
 
 **After** (explicit full access):
 ```csharp
-AllowRead("Admin").ForAllFields();  // Explicitly allow all fields
+AllowRead("Admin").ForAllFields();  // Explicitly allow all fields - REQUIRED
+AllowCreate("Admin").ForAllFields();  // Explicitly allow all fields - REQUIRED
 ```
 
-**Or with restricted fields**:
+**With restricted fields**:
 ```csharp
 AllowRead("Support").ForFields(p => p.Id, p => p.Name);  // Only specific fields
 AllowRead("Admin").ForAllFields();  // All fields
+AllowCreate("Support").ForFields(p => p.Name, p => p.Price);  // Only specific fields
+AllowCreate("Admin").ForAllFields();  // All fields
 ```
+
+**Anonymous access also requires field configuration**:
+```csharp
+AllowAnonymousRead().ForAllFields();  // REQUIRED
+AllowAnonymousCreate().ForAllFields();  // REQUIRED
+```
+
+**Note**: Update and Delete do NOT require `.ForFields()` or `.ForAllFields()`.
 
 ### 4. New Block Methods
 
@@ -166,8 +325,8 @@ public sealed class ProductPolicy : CrudPolicy<Product>
 {
     public ProductPolicy()
     {
-        AllowRead("Admin");
-        AllowCreate("Admin");
+        AllowRead("Admin").ForAllFields();
+        AllowCreate("Admin").ForAllFields();
         AllowUpdate("Admin");
 
         // Soft delete with flag and timestamp
@@ -189,6 +348,10 @@ public sealed class ProductPolicy : CrudPolicy<Product>
         UseSupression("***HIDDEN***");  // Default is "****"
 
         AllowRead("Support").ForFields(p => p.Id, p => p.Name);
+        AllowRead("Admin").ForAllFields();
+        AllowCreate("Admin").ForAllFields();
+        AllowUpdate("Admin");
+        AllowDelete("Admin");
         // Other fields will show "***HIDDEN***" for Support role
     }
 }

@@ -40,6 +40,37 @@ builder.Services.AddCrudQl()
         cfg.AllowInclude("category");                 // open to everyone
         cfg.AllowInclude("category.products");        // deeper chain
         cfg.AllowInclude("category", "catalog-admin"); // role-restricted
+
+        // Pagination (optional) — NEW in v0.3.1
+        cfg.ConfigurePagination(defaultPageSize: 50, maxPageSize: 100);
+
+        // Ordering (optional) — NEW in v0.3.1
+        cfg.ConfigureOrdering(ordering =>
+        {
+            ordering.AllowOrderBy(p => p.Price, p => p.Name);
+            ordering.WithDefault(p => p.CreatedAt, OrderDirection.Descending);
+        });
+
+        // Database indexes (optional) — NEW in v0.3.1
+        cfg.ConfigureIndexes(indexes =>
+        {
+            // Simple index
+            indexes.HasIndex(p => p.Price);
+
+            // Composite index with descending order
+            indexes.HasIndex(idx =>
+            {
+                idx.HasField(p => p.Category, IndexSortOrder.Ascending);
+                idx.HasField(p => p.Price, IndexSortOrder.Descending);
+            }, indexName: "IX_Product_Category_Price");
+
+            // Unique index
+            indexes.HasIndex(idx =>
+            {
+                idx.HasField(p => p.Name);
+                idx.IsUnique();
+            });
+        });
     })
     // Automatically discover entities from DbContext
     .AddEntitiesFromDbContext<AppDbContext>();
@@ -64,7 +95,9 @@ Create a policy by inheriting from `CrudPolicy<TEntity>` to define:
 - Who can execute each action (`Create`, `Read`, `Update`, `Delete`).
 - Which fields each role can see for `Read` and `Create` (others will be masked with a suppression value like `****`).
 
-**Important**: All policies must configure all four CRUD actions (Create, Read, Update, Delete). Use `Block*` methods to explicitly deny actions you don't want to support.
+**Important requirements**:
+- All policies must configure all four CRUD actions (Create, Read, Update, Delete). Use `Block*` methods to explicitly deny actions you don't want to support.
+- **`Read` and `Create` actions MUST call `.ForFields()` or `.ForAllFields()`** to explicitly configure field access. This ensures you consciously decide which fields are accessible/creatable.
 
 Simple role-based example:
 
@@ -95,8 +128,8 @@ public sealed class PublicProductPolicy : CrudPolicy<Product>
 {
     public PublicProductPolicy()
     {
-        AllowAnonymousRead();  // Anyone can read
-        AllowCreate("Admin");  // Only Admin can create
+        AllowAnonymousRead().ForAllFields();  // Anyone can read all fields
+        AllowCreate("Admin").ForAllFields();  // Only Admin can create
         AllowUpdate("Admin");
         AllowDelete("Admin");
     }
@@ -109,8 +142,8 @@ public sealed class SoftDeleteProductPolicy : CrudPolicy<Product>
 {
     public SoftDeleteProductPolicy()
     {
-        AllowRead("Admin");
-        AllowCreate("Admin");
+        AllowRead("Admin").ForAllFields();
+        AllowCreate("Admin").ForAllFields();
         AllowUpdate("Admin");
 
         // Soft delete: mark 'Deleted' flag and set 'DeletedAt' timestamp (UTC)
@@ -177,9 +210,11 @@ public class ProductCreateValidator : AbstractValidator<Product>
 - `BlockUpdate()` - Explicitly deny update access
 - `BlockDelete()` - Explicitly deny delete access
 
-### Field projection methods (chainable after AllowRead/AllowCreate)
+### Field projection methods (chainable after AllowRead/AllowCreate/AllowAnonymousRead/AllowAnonymousCreate)
 - `.ForFields(params Expression<Func<TEntity, object>>[] fields)` - Restrict response fields to specified properties
 - `.ForAllFields()` - Allow access to all entity fields (no restriction)
+
+**REQUIRED**: You must call either `.ForFields()` or `.ForAllFields()` after `AllowRead`, `AllowCreate`, `AllowAnonymousRead`, and `AllowAnonymousCreate`.
 
 ### Soft delete configuration (chainable after AllowDelete)
 - `.DeleteWithColumn(Expression<Func<TEntity, bool>> flagSelector)` - Configure soft delete with flag only
@@ -191,7 +226,126 @@ public class ProductCreateValidator : AbstractValidator<Product>
 ### Important notes
 - All policies **must** configure all four CRUD actions (Create, Read, Update, Delete)
 - Use `Block*` methods to explicitly deny actions you don't want to support
+- **Read and Create actions REQUIRE `.ForFields()` or `.ForAllFields()`** - This is mandatory to ensure explicit field access configuration
 - Field projections only apply to Read and Create operations
+- Update and Delete do NOT require field configuration
 - Soft delete automatically excludes deleted records from read queries
+
+## 8) Pagination Configuration (v0.3.1)
+Configure pagination limits for read operations:
+
+```csharp
+.AddEntity<Product>(cfg =>
+{
+    cfg.ConfigurePagination(defaultPageSize: 50, maxPageSize: 100);
+})
+```
+
+**Parameters**:
+- `defaultPageSize` (default: 50): Used when `pageSize` is not specified
+- `maxPageSize` (default: 1000): Maximum allowed page size
+
+**Usage in requests**:
+```
+GET /crud?entity=Product&page=1&pageSize=20&includeCount=true
+```
+
+See [Read - Pagination](Read#pagination) for more details.
+
+## 9) Ordering Configuration (v0.3.1)
+Control which fields can be ordered and set default ordering:
+
+```csharp
+.AddEntity<Product>(cfg =>
+{
+    cfg.ConfigureOrdering(ordering =>
+    {
+        // Restrict ordering to specific fields
+        ordering.AllowOrderBy(p => p.Price);
+        ordering.AllowOrderBy(p => p.Name);
+
+        // Or allow multiple fields at once
+        ordering.AllowOrderBy(p => p.Price, p => p.Name, p => p.CreatedAt);
+
+        // Set default ordering (when orderBy is not specified)
+        ordering.WithDefault(p => p.CreatedAt, OrderDirection.Descending);
+    });
+})
+```
+
+**Important notes**:
+- If no fields are configured with `AllowOrderBy`, all fields can be ordered (default behavior)
+- Setting a default with `WithDefault` does NOT restrict which fields can be ordered
+- Default ordering is applied only when the request doesn't specify `orderBy`
+
+**Usage in requests**:
+```
+GET /crud?entity=Product&orderBy=price:asc,name:desc
+```
+
+See [Read - Ordering](Read#ordering-orderby) for more details.
+
+## 10) Database Index Configuration (v0.3.1)
+Configure database indexes declaratively. Indexes are automatically applied to Entity Framework Core via `IModelCustomizer`.
+
+### Simple index
+```csharp
+.AddEntity<Product>(cfg =>
+{
+    cfg.ConfigureIndexes(indexes =>
+    {
+        // Single field index
+        indexes.HasIndex(p => p.Price);
+
+        // With custom name and sort order
+        indexes.HasIndex(
+            p => p.CreatedAt,
+            indexName: "IX_Product_CreatedAt_Desc",
+            sortOrder: IndexSortOrder.Descending
+        );
+    });
+})
+```
+
+### Composite index
+```csharp
+indexes.HasIndex(idx =>
+{
+    idx.HasField(p => p.Category, IndexSortOrder.Ascending);
+    idx.HasField(p => p.Price, IndexSortOrder.Descending);
+}, indexName: "IX_Product_Category_Price");
+```
+
+### Unique index
+```csharp
+indexes.HasIndex(idx =>
+{
+    idx.HasField(p => p.Name);
+    idx.IsUnique();
+}, indexName: "IX_Product_Name_Unique");
+```
+
+### Partial index (with filter)
+```csharp
+indexes.HasIndex(idx =>
+{
+    idx.HasField(p => p.CreatedAt, IndexSortOrder.Descending);
+    idx.HasFilter("[IsDeleted] = 0");
+}, indexName: "IX_Product_CreatedAt_Active");
+```
+
+### Automatic application
+**✨ Indexes are applied automatically!** No need to configure `OnModelCreating` in your `DbContext`.
+
+When you call `AddCrudQl()`, a custom `IModelCustomizer` is registered that applies all configured indexes to the EF Core model. After adding or changing index configuration:
+
+1. Generate a migration: `dotnet ef migrations add AddProductIndexes`
+2. Apply to database: `dotnet ef database update`
+
+**Benefits**:
+- Type-safe index configuration using expressions
+- Centralized documentation alongside entity configuration
+- Automatic application to EF Core model
+- Optimizes queries for ordering and filtering
 
 With this, your `/crud` endpoint is ready to handle `POST`, `GET`, `PUT`, and `DELETE` using the JSON-QL shape.
