@@ -2,6 +2,52 @@
 
 This guide helps you migrate from older versions of CRUD-QL to the latest version with new features and improvements.
 
+## Version 0.4.0 New Features
+
+### Lifecycle Hooks
+
+Version 0.4.0 introduces lifecycle hooks — callbacks that execute between deserialization and validation during Create and Update operations. Use them for multi-tenancy, audit fields, or any cross-cutting concern.
+
+**Global hooks** (run for all entities):
+```csharp
+builder.Services.AddCrudQl()
+    .OnEntityCreating((entity, httpContext) =>
+    {
+        // Populate TenantId from JWT claim
+        if (entity is IEntity<int> e)
+        {
+            var claim = httpContext.User.FindFirst("tenant_id");
+            if (claim != null && int.TryParse(claim.Value, out var tenantId))
+                e.TenantId = tenantId;
+        }
+    })
+    .OnEntityUpdating((entity, httpContext) =>
+    {
+        // Set audit fields
+        if (entity is IEntity<int> e)
+            e.EditedAt = DateTime.UtcNow;
+    })
+    .AddEntity<Product>(cfg => { /* ... */ })
+    .AddEntitiesFromDbContext<AppDbContext>();
+```
+
+**Per-entity hooks** (strongly-typed, run only for a specific entity):
+```csharp
+.AddEntity<Product>(cfg =>
+{
+    cfg.OnCreating((product, httpContext) =>
+    {
+        product.Slug = product.Name.ToLowerInvariant().Replace(' ', '-');
+    });
+})
+```
+
+Hooks execute in order: Global hooks first, then per-entity hooks, all before validation.
+
+See [Configuration - Lifecycle Hooks](Configuration-Builder-Services#11-lifecycle-hooks-v040) for complete documentation.
+
+---
+
 ## Version 0.3.1 New Features
 
 ### Summary

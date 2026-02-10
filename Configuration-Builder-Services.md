@@ -348,4 +348,84 @@ When you call `AddCrudQl()`, a custom `IModelCustomizer` is registered that appl
 - Automatic application to EF Core model
 - Optimizes queries for ordering and filtering
 
+## 11) Lifecycle Hooks (v0.4.0)
+
+Lifecycle hooks let you execute custom logic between deserialization and validation during Create and Update operations. This is ideal for populating audit fields, enforcing multi-tenancy, or any cross-cutting concern.
+
+### Global hooks
+
+Global hooks run for **every** entity on Create or Update:
+
+```csharp
+builder.Services.AddCrudQl()
+    .OnEntityCreating((entity, httpContext) =>
+    {
+        if (entity is IEntity<int> e)
+        {
+            var tenantClaim = httpContext.User.FindFirst("tenant_id");
+            if (tenantClaim != null && int.TryParse(tenantClaim.Value, out var tenantId))
+                e.TenantId = tenantId;
+            e.CreatedAt = DateTime.UtcNow;
+        }
+    })
+    .OnEntityUpdating((entity, httpContext) =>
+    {
+        if (entity is IEntity<int> e)
+        {
+            e.EditedAt = DateTime.UtcNow;
+            var userIdClaim = httpContext.User.FindFirst("user_id");
+            if (userIdClaim != null && int.TryParse(userIdClaim.Value, out var userId))
+                e.EditedById = userId;
+        }
+    })
+    .AddEntity<Product>(cfg => { /* ... */ })
+    .AddEntitiesFromDbContext<AppDbContext>();
+```
+
+### Per-entity hooks (typed)
+
+Per-entity hooks run only for a specific entity type and provide strongly-typed access:
+
+```csharp
+.AddEntity<Product>(cfg =>
+{
+    cfg.UsePolicy(new ProductPolicy());
+    cfg.UseValidator(new ProductCreateValidator());
+
+    cfg.OnCreating((product, httpContext) =>
+    {
+        product.Slug = product.Name.ToLowerInvariant().Replace(' ', '-');
+    });
+
+    cfg.OnUpdating((product, httpContext) =>
+    {
+        product.Slug = product.Name.ToLowerInvariant().Replace(' ', '-');
+    });
+})
+```
+
+### Execution order
+
+Hooks execute in this order during Create/Update:
+
+1. Deserialize input (Create) or apply update fields (Update)
+2. **Global hooks** (in registration order)
+3. **Per-entity hooks** (in registration order)
+4. Validate (FluentValidation)
+5. Save to database
+
+Since hooks run **before** validation, they can populate required fields (like `TenantId`) that would otherwise fail validation.
+
+### API Reference
+
+**Global (on `ICrudQlBuilder`)**:
+- `OnEntityCreating(EntityLifecycleHook hook)` — runs before validation on Create
+- `OnEntityUpdating(EntityLifecycleHook hook)` — runs before validation on Update
+
+**Per-entity (on `CrudEntityBuilder<TEntity>`)**:
+- `OnCreating(Action<TEntity, HttpContext> hook)` — typed hook for Create
+- `OnUpdating(Action<TEntity, HttpContext> hook)` — typed hook for Update
+
+The `EntityLifecycleHook` delegate signature is: `void EntityLifecycleHook(object entity, HttpContext httpContext)`
+
 With this, your `/crud` endpoint is ready to handle `POST`, `GET`, `PUT`, and `DELETE` using the JSON-QL shape.
